@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Roster System 2026</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1e40af;
+            --success: #16a34a;
+            --bg-color: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            
+            /* Shift Colors */
+            --c-s1: #dbeafe; --c-s1-text: #1e40af;
+            --c-s2: #dcfce7; --c-s2-text: #166534;
+            --c-s3: #f3e8ff; --c-s3-text: #6b21a8;
+            --c-g: #ffedd5; --c-g-text: #9a3412;
+            --c-w: #f1f5f9; --c-w-text: #475569;
+            --c-pl: #fee2e2; --c-pl-text: #991b1b;
+            --c-on: #fae8ff; --c-on-text: #86198f;
+            --c-coa: #fef9c3; --c-coa-text: #854d0e;
+            --c-na: #ffffff; --c-na-text: #94a3b8;
+        }
+
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: var(--bg-color); color: var(--text-main); margin: 0; display: flex; flex-direction: column; height: 100vh; }
+
+        /* --- Header & Nav --- */
+        header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; z-index: 10; flex-wrap: wrap; gap: 10px; }
+        
+        .brand h1 { margin: 0; font-size: 1.25rem; }
+        .brand span { font-size: 0.85rem; color: var(--text-muted); }
+
+        .nav-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        
+        /* Date Controls for Admin */
+        .date-controls { display: none; gap: 5px; align-items: center; background: #f1f5f9; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border); }
+        .date-controls.active { display: flex; }
+        .date-controls select, .date-controls input { padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; }
+
+        .nav-btn { padding: 0.5rem 1rem; border: 1px solid var(--border); background: var(--surface); border-radius: 6px; cursor: pointer; transition: 0.2s; font-size: 0.9rem; }
+        .nav-btn:hover { background: #e2e8f0; }
+        .nav-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .nav-btn.hidden { display: none; }
+        
+        /* Save Button Style */
+        .btn-save { background: var(--success); color: white; border-color: var(--success); font-weight: bold; }
+        .btn-save:hover { background: #15803d; }
+        .btn-save:disabled { background: #94a3b8; border-color: #94a3b8; cursor: not-allowed; }
+
+        .admin-badge { display: none; background: #dcfce7; color: #166534; padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.85rem; font-weight: 600; }
+        .admin-badge.active { display: block; }
+
+        .save-status { font-size: 0.85rem; font-weight: 600; margin-right: 10px; }
+        .status-saved { color: var(--success); }
+        .status-unsaved { color: #dc2626; }
+
+        /* --- Legend --- */
+        .legend { padding: 0.5rem 1.5rem; background: #fff; border-bottom: 1px solid var(--border); display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.85rem; overflow-x: auto; }
+        .legend-item { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .dot { width: 12px; height: 12px; border-radius: 3px; }
+
+        /* --- Main Content Area --- */
+        main { flex: 1; overflow: hidden; position: relative; padding: 1.5rem; }
+        
+        .view-section { height: 100%; width: 100%; display: none; }
+        .view-section.active { display: block; }
+
+        /* --- Roster Table --- */
+        .table-container { height: 100%; overflow: auto; background: var(--surface); border-radius: 8px; border: 1px solid var(--border); position: relative; }
+        table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+        th, td { padding: 8px 10px; text-align: center; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); font-size: 0.9rem; white-space: nowrap; }
+        
+        /* Sticky Headers */
+        thead th { background: #f8fafc; position: sticky; z-index: 20; top: 0; font-weight: 600; color: var(--text-muted); height: 40px; }
+        
+        /* Sticky First Column */
+        td:first-child, th:first-child { position: sticky; left: 0; z-index: 30; background: var(--surface); border-right: 2px solid var(--border); text-align: left; min-width: 180px; font-weight: 600; }
+        thead th:first-child { z-index: 40; background: #f8fafc; }
+
+        .group-header td { background: #e2e8f0; color: #1e293b; font-weight: bold; text-align: left; padding-left: 1rem; }
+        
+        /* Footer Styling */
+        tfoot th { background: #f1f5f9; color: #0f172a; bottom: auto; z-index: 10; font-size: 0.85rem; font-weight: 600; }
+        tfoot th:first-child { z-index: 40; background: #f1f5f9; }
+
+        /* Specific Sticky Footer Row */
+        tfoot tr:last-child th {
+            position: sticky;
+            bottom: 0;
+            z-index: 20;
+            background: #e2e8f0;
+            border-top: 2px solid var(--border);
+            color: #0f172a;
+        }
+        tfoot tr:last-child th:first-child { z-index: 40; background: #e2e8f0; }
+
+        td.clickable { cursor: pointer; transition: background 0.1s; }
+        td.clickable:hover { filter: brightness(0.95); }
+
+        /* Shift Classes */
+        .shift-s1 { background-color: var(--c-s1); color: var(--c-s1-text); }
+        .shift-s2 { background-color: var(--c-s2); color: var(--c-s2-text); }
+        .shift-s3 { background-color: var(--c-s3); color: var(--c-s3-text); }
+        .shift-g { background-color: var(--c-g); color: var(--c-g-text); }
+        .shift-w { background-color: var(--c-w); color: var(--c-w-text); }
+        .shift-pl { background-color: var(--c-pl); color: var(--c-pl-text); }
+        .shift-on { background-color: var(--c-on); color: var(--c-on-text); }
+        .shift-coa { background-color: var(--c-coa); color: var(--c-coa-text); }
+        .shift-na { background-color: var(--c-na); color: var(--c-na-text); font-style: italic; }
+
+        /* --- User Management Page --- */
+        .user-mgmt-container { max-width: 900px; margin: 0 auto; background: var(--surface); padding: 2rem; border-radius: 8px; border: 1px solid var(--border); height: 100%; overflow-y: auto; }
+        .user-mgmt-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        .user-table { width: 100%; border-collapse: collapse; }
+        .user-table th, .user-table td { text-align: left; border-bottom: 1px solid var(--border); }
+        .action-btn { padding: 4px 8px; margin: 0 2px; font-size: 0.8rem; }
+        .btn-del { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .btn-edit { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+
+        /* --- Modals --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 100; }
+        .modal { background: white; padding: 1.5rem; border-radius: 8px; width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .modal h3 { margin-top: 0; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
+        .form-group input, .form-group select { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; }
+        
+        .shift-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 1rem; }
+        .shift-btn { padding: 10px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; text-align: center; font-size: 0.9rem; font-weight: 600; }
+        .shift-btn:hover { transform: translateY(-2px); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .modal-actions { margin-top: 15px; text-align: right; display: flex; justify-content: flex-end; gap: 10px; }
+
+        /* Toast Notification */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 4px;
+            padding: 16px;
+            position: fixed;
+            z-index: 200;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-size: 17px;
+        }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <h1>Roster System</h1>
+            <span id="currentDateDisplay">Loading...</span>
+        </div>
+        
+        <div class="nav-controls">
+            <!-- Admin Only Date Controls -->
+            <div id="dateControls" class="date-controls">
+                <label style="font-size:0.85rem; font-weight:600;">Set Date:</label>
+                <select id="monthSelect">
+                    <option value="1">January</option>
+                    <option value="2">February</option>
+                    <option value="3">March</option>
+                    <option value="4">April</option>
+                    <option value="5" selected>May</option>
+                    <option value="6">June</option>
+                    <option value="7">July</option>
+                    <option value="8">August</option>
+                    <option value="9">September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+                </select>
+                <input type="number" id="yearInput" value="2026" style="width:70px;">
+                <button class="nav-btn active" style="padding: 2px 8px; font-size: 0.8rem;" onclick="updateDateContext()">Go</button>
+            </div>
+
+            <div id="adminBadge" class="admin-badge">Admin Active</div>
+            
+            <button id="btnLogin" class="nav-btn" onclick="openLoginModal()">Admin Login</button>
+            <button id="btnLogout" class="nav-btn" style="display:none;" onclick="logoutAdmin()">Logout</button>
+            
+            <button id="navRoster" class="nav-btn active" onclick="switchView('roster')">Roster View</button>
+            <button id="navUsers" class="nav-btn hidden" onclick="switchView('users')">User Management</button>
+            
+            <!-- Save Controls -->
+            <span id="saveStatus" class="save-status status-saved">All Saved</span>
+            <button id="btnSave" class="nav-btn btn-save hidden" onclick="saveData()">Save Changes</button>
+            
+            <button class="nav-btn" onclick="window.print()">Print</button>
+        </div>
+    </header>
+
+    <div class="legend" id="legendContainer">
+        <!-- Populated by JS -->
+    </div>
+
+    <main>
+        <!-- View 1: Roster -->
+        <div id="viewRoster" class="view-section active">
+            <div class="table-container">
+                <table id="rosterTable">
+                    <thead>
+                        <tr id="headerRowDates"></tr>
+                        <tr id="headerRowDays"></tr>
+                    </thead>
+                    <tbody id="rosterBody"></tbody>
+                    <tfoot id="rosterFooter"></tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- View 2: User Management -->
+        <div id="viewUsers" class="view-section">
+            <div class="user-mgmt-container">
+                <div class="user-mgmt-header">
+                    <h2>User Management</h2>
+                    <button class="nav-btn" onclick="openUserModal()">+ Add New Staff</button>
+                </div>
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Group</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTableBody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+                <div style="margin-top: 2rem; text-align: right;">
+                    <button class="nav-btn" style="color:red; border-color:red;" onclick="resetToDefaults()">Reset All Data to Default</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal: Shift Selection -->
+    <div class="modal-overlay" id="shiftModal">
+        <div class="modal">
+            <h3>Select Shift</h3>
+            <p id="modalContext" style="font-size:0.9rem; color:#666; margin-bottom:10px;"></p>
+            <div class="shift-grid" id="shiftGrid"></div>
+            <div class="modal-actions">
+                <button onclick="closeModal('shiftModal')">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Login -->
+    <div class="modal-overlay" id="loginModal">
+        <div class="modal">
+            <h3>Admin Access</h3>
+            <p>Enter password to edit roster and manage users.</p>
+            <input type="password" id="adminPassword" class="login-input" placeholder="Password (hint: admin)">
+            <div class="modal-actions">
+                <button onclick="closeModal('loginModal')">Cancel</button>
+                <button class="nav-btn active" onclick="attemptLogin()">Login</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Add/Edit User -->
+    <div class="modal-overlay" id="userModal">
+        <div class="modal">
+            <h3 id="userModalTitle">Add Staff</h3>
+            <input type="hidden" id="editUserId">
+            <div class="form-group">
+                <label>Staff Name</label>
+                <input type="text" id="userName" placeholder="e.g. Staff 25">
+            </div>
+            <div class="form-group">
+                <label>Group</label>
+                <select id="userGroup">
+                    <option value="Level 0 Monitoring">Level 0 Monitoring</option>
+                    <option value="Incident Manager">Incident Manager</option>
+                    <option value="Admin">Admin</option>
+                    <option value="PM/CM/RM">PM/CM/RM</option>
+                    <option value="PMS">PMS</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button onclick="closeModal('userModal')">Cancel</button>
+                <button class="nav-btn active" onclick="saveUser()">Save User</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast">Message</div>
+
+    <script>
+        // --- Configuration & State ---
+        const STORAGE_KEY = 'roster_app_v1';
+        const SHIFT_TYPES = {
+            'S1': { label: 'Shift 1', desc: '06:30 - 16:00', class: 'shift-s1' },
+            'S2': { label: 'Shift 2', desc: '14:30 - 00:00', class: 'shift-s2' },
+            'S3': { label: 'Shift 3', desc: '22:30 - 08:00', class: 'shift-s3' },
+            'G':  { label: 'General', desc: '09:00 - 18:30', class: 'shift-g' },
+            'W':  { label: 'Weekly Off', desc: 'Off', class: 'shift-w' },
+            'PL': { label: 'Privilege Leave', desc: 'Leave', class: 'shift-pl' },
+            'ON': { label: 'Onsite', desc: 'Onsite Duty', class: 'shift-on' },
+            'COA':{ label: 'Comp Off', desc: 'Compensatory Off', class: 'shift-coa' },
+            'NA': { label: 'NA', desc: 'Not Assigned', class: 'shift-na' }
+        };
+
+        // Dynamic Date State
+        let currentYear = 2026;
+        let currentMonth = 5; 
+
+        // --- Centralized User Data ---
+        let users = [];
+        let userIdCounter = 1;
+        let isAdmin = false;
+        let currentEdit = { userId: null, dayIndex: null };
+        let hasUnsavedChanges = false;
+
+        // --- Helper: Date Calculations ---
+        function getDaysInMonth(year, month) {
+            return new Date(year, month, 0).getDate();
+        }
+        function getStartDayIndex(year, month) {
+            return new Date(year, month - 1, 1).getDay();
+        }
+        function getMonthName(monthIndex) {
+            const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            return names[monthIndex - 1];
+        }
+
+        // --- Initialization ---
+
+        function createUser(name, group, initialShifts = null) {
+            const shifts = initialShifts || Array(31).fill('NA');
+            return {
+                id: userIdCounter++,
+                name: name,
+                group: group,
+                shifts: shifts
+            };
+        }
+
+        // Generates the default data template
+        function getFactoryDefaultData() {
+            let u = [];
+            let idC = 1;
+            const create = (n, g, s) => ({ id: idC++, name: n, group: g, shifts: s });
+
+            // Level 0
+            const l0 = [
+                ["S1","W","S3","S3","S3","S3","W","W","S3","S3","S3","S3","S3","W","W","S3","S3","S3","S3","W","W","PL","ON","ON","ON","W","W","ON","ON","ON","ON"],
+                ["COA","W","S1","S1","S1","S1","S1","S1","W","W","S1","S1","S1","S1","W","PL","PL","PL","W","W","PL","S1","S1","W","S1","S1","S1","S1","W","S1","S1"],
+                ["S2","S2","S2","S2","W","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","W"],
+                ["COA","S1","S1","S1","S1","S1","W","W","W","PL","PL","S1","S1","W","W","S1","S1","S1","S1","S1","S1","W","S1","S1","S1","S1","W","W","S1","S1","S1"],
+                ["S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","S2","W","S2","W","S2"],
+                ["S1","S1","S1","S1","W","S1","S1","S1","S1","S1","S1","W","W","S1","S1","S1","S1","W","W","S1","S1","S1","S1","S1","W","W","S1","S1","S1","S1","W"],
+                ["S3","S3","S3","W","W","S3","S3","S3","S3","S3","W","W","W","S3","S3","S3","S3","W","W","S3","S3","S3","S3","S3","W","S3","S3","S3","S3","S3","S3"],
+                ["COA","W","W","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA"],
+                ["ON","ON","ON","ON","W","W","PL","PL","PL","PL","PL","W","W","PL","PL","PL","W","S2","S2","S2","S2","W","W","S3","S3","S3","S3","W","S3","S3","S3"],
+                ["ON","ON","ON","ON","W","W","PL","PL","PL","PL","S3","S3","S3","S3","S3","W","W","S3","S3","S3","S3","S3","W","W","S3","S3","S3","S3","W","W","S3"]
+            ];
+            l0.forEach((s, i) => u.push(create(`Staff ${i+1}`, "Level 0 Monitoring", s)));
+
+            // IM
+            const im = [
+                ["S2","W","W","S3","S3","S3","S3","S3","S3","W","W","S1","S1","S3","S3","W","W","S3","S3","S3","PL","PL","PL","PL","PL","W","W","PL","S3","S3","S3"],
+                ["S3","S3","S3","S3","S3","W","S3","S3","W","S3","S3","S3","S3","W","W","S3","S3","S3","W","W","S3","S3","S3","S3","S3","S3","W","S3","S3","PL","W"],
+                ["S1","S1","S1","S1","W","W","S1","S1","S1","S1","S1","W","W","S1","PL","PL","PL","PL","W","W","S1","S1","S1","S1","S1","W","W","S1","S1","S1","S1"],
+                ["COA","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","W","W","S2","S2"],
+                ["S3","S3","W","W","S1","S1","S1","S1","S1","S1","PL","W","W","PL","S1","S1","S1","S1","S1","W","S1","S1","S1","W","W","S1","S1","S1","S1","S1","W"],
+                ["S2","S2","S2","S2","S2","W","S2","S2","S2","S2","S2","W","W","S2","S2","S2","S2","S2","W","W","S2","S2","S3","S3","S3","W","W","S2","S2","S3","W"],
+                ["COA","PL","PL","PL","W","W","PL","PL","PL","PL","PL","W","W","PL","S1","S1","S1","S1","S1","S1","W","W","W","S1","S1","S1","S1","S1","S1","W","S1"],
+                ["ON","ON","ON","ON","W","W","ON","ON","ON","ON","ON","W","W","ON","ON","ON","ON","ON","W","W","ON","ON","ON","ON","ON","W","W","ON","ON","ON","ON"],
+                ["ON","ON","ON","ON","W","W","ON","ON","ON","ON","ON","W","W","ON","ON","ON","ON","ON","W","W","ON","ON","ON","ON","ON","W","W","ON","ON","ON","ON"]
+            ];
+            im.forEach((s, i) => u.push(create(`Staff ${i+11}`, "Incident Manager", s)));
+
+            u.push(create("Staff 20", "Admin", Array(31).fill('G')));
+            u.push(create("Staff 21", "PM/CM/RM", Array(31).fill('ON')));
+            u.push(create("Staff 22", "PMS", Array(31).fill('G')));
+            u.push(create("Staff 23", "PMS", Array(31).fill('G')));
+            
+            return { users: u, lastId: idC };
+        }
+
+        function loadData() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                try {
+                    const parsed = JSON.parse(stored);
+                    users = parsed.users || [];
+                    // Restore max ID so new users don't conflict
+                    if (users.length > 0) {
+                        const maxId = Math.max(...users.map(u => u.id));
+                        userIdCounter = maxId + 1;
+                    }
+                    // Restore Date Context
+                    if (parsed.currentYear) currentYear = parsed.currentYear;
+                    if (parsed.currentMonth) currentMonth = parsed.currentMonth;
+                } catch (e) {
+                    console.error("Error loading data, resetting.", e);
+                    resetToDefaults();
+                }
+            } else {
+                resetToDefaults();
+            }
+            
+            // Ensure UI matches loaded data
+            document.getElementById('monthSelect').value = currentMonth;
+            document.getElementById('yearInput').value = currentYear;
+        }
+
+        function resetToDefaults() {
+            if(confirm("Are you sure? This will erase all current changes and return to the default roster template.")) {
+                const def = getFactoryDefaultData();
+                users = def.users;
+                userIdCounter = def.lastId;
+                currentYear = 2026;
+                currentMonth = 5;
+                document.getElementById('monthSelect').value = currentMonth;
+                document.getElementById('yearInput').value = currentYear;
+                markDirty();
+                renderTable();
+                renderUserTable();
+                showToast("Reset to Default Template");
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData(); // Try to load from LocalStorage
+            renderLegend();
+            renderTable();
+            renderUserTable();
+            updateSaveUI();
+        });
+
+        // --- Save & Persistence ---
+
+        function markDirty() {
+            hasUnsavedChanges = true;
+            updateSaveUI();
+        }
+
+        function saveData() {
+            const data = {
+                users: users,
+                currentYear: currentYear,
+                currentMonth: currentMonth
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            hasUnsavedChanges = false;
+            updateSaveUI();
+            showToast("Roster Saved Successfully!");
+        }
+
+        function updateSaveUI() {
+            const btn = document.getElementById('btnSave');
+            const status = document.getElementById('saveStatus');
+            
+            if (isAdmin) {
+                btn.classList.remove('hidden');
+                if (hasUnsavedChanges) {
+                    btn.disabled = false;
+                    status.innerText = "Unsaved Changes";
+                    status.className = "save-status status-unsaved";
+                } else {
+                    btn.disabled = true;
+                    status.innerText = "All Saved";
+                    status.className = "save-status status-saved";
+                }
+            } else {
+                btn.classList.add('hidden');
+                status.innerText = "";
+            }
+        }
+
+        // --- Date Context Logic ---
+
+        function updateDateContext() {
+            const newMonth = parseInt(document.getElementById('monthSelect').value);
+            const newYear = parseInt(document.getElementById('yearInput').value);
+
+            if(!newMonth || !newYear) return;
+
+            currentMonth = newMonth;
+            currentYear = newYear;
+
+            const daysInNewMonth = getDaysInMonth(currentYear, currentMonth);
+            
+            users.forEach(user => {
+                if (user.shifts.length > daysInNewMonth) {
+                    user.shifts = user.shifts.slice(0, daysInNewMonth);
+                } else if (user.shifts.length < daysInNewMonth) {
+                    while (user.shifts.length < daysInNewMonth) {
+                        user.shifts.push('NA');
+                    }
+                }
+            });
+
+            markDirty();
+            renderTable();
+        }
+
+        // --- View Switching ---
+        function switchView(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            
+            if (viewName === 'roster') {
+                document.getElementById('viewRoster').classList.add('active');
+                document.getElementById('navRoster').classList.add('active');
+            } else {
+                document.getElementById('viewUsers').classList.add('active');
+                document.getElementById('navUsers').classList.add('active');
+                renderUserTable();
+            }
+        }
+
+        // --- User Management ---
+        function renderUserTable() {
+            const tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = '';
+            const sortedUsers = [...users].sort((a, b) => {
+                if (a.group === b.group) return a.name.localeCompare(b.name);
+                return a.group.localeCompare(b.group);
+            });
+
+            sortedUsers.forEach(user => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${user.id}</td>
+                    <td>${user.name}</td>
+                    <td>${user.group}</td>
+                    <td>
+                        <button class="action-btn btn-edit" onclick="openUserModal(${user.id})">Edit</button>
+                        <button class="action-btn btn-del" onclick="deleteUser(${user.id})">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openUserModal(userId = null) {
+            const modal = document.getElementById('userModal');
+            const title = document.getElementById('userModalTitle');
+            const nameInput = document.getElementById('userName');
+            const groupInput = document.getElementById('userGroup');
+            const idInput = document.getElementById('editUserId');
+
+            if (userId) {
+                const user = users.find(u => u.id === userId);
+                if (!user) return;
+                title.innerText = "Edit Staff";
+                nameInput.value = user.name;
+                groupInput.value = user.group;
+                idInput.value = user.id;
+            } else {
+                title.innerText = "Add New Staff";
+                nameInput.value = `Staff ${users.length + 1}`;
+                groupInput.value = "Level 0 Monitoring";
+                idInput.value = "";
+            }
+            modal.style.display = 'flex';
+        }
+
+        function saveUser() {
+            const id = document.getElementById('editUserId').value;
+            const name = document.getElementById('userName').value;
+            const group = document.getElementById('userGroup').value;
+            const daysInCurrentMonth = getDaysInMonth(currentYear, currentMonth);
+
+            if (!name) { alert("Name is required"); return; }
+
+            if (id) {
+                const user = users.find(u => u.id == id);
+                if (user) {
+                    user.name = name;
+                    user.group = group;
+                }
+            } else {
+                users.push(createUser(name, group, Array(daysInCurrentMonth).fill('NA')));
+            }
+
+            markDirty();
+            closeModal('userModal');
+            renderUserTable();
+            renderTable();
+        }
+
+        function deleteUser(id) {
+            if (confirm("Are you sure you want to delete this staff member?")) {
+                users = users.filter(u => u.id !== id);
+                markDirty();
+                renderUserTable();
+                renderTable();
+            }
+        }
+
+        // --- Roster Rendering ---
+
+        function renderLegend() {
+            const container = document.getElementById('legendContainer');
+            let html = '';
+            for (const [key, val] of Object.entries(SHIFT_TYPES)) {
+                if(key === 'NA') continue;
+                html += `
+                    <div class="legend-item">
+                        <div class="dot" style="background:${getComputedStyle(document.body).getPropertyValue('--c-' + key.toLowerCase())}"></div>
+                        <strong>${key}</strong>: ${val.label}
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        function renderTable() {
+            const theadDates = document.getElementById('headerRowDates');
+            const theadDays = document.getElementById('headerRowDays');
+            const tbody = document.getElementById('rosterBody');
+            const tfoot = document.getElementById('rosterFooter');
+            
+            document.getElementById('currentDateDisplay').innerText = `${getMonthName(currentMonth)} ${currentYear}`;
+
+            const daysInMonth = getDaysInMonth(currentYear, currentMonth);
+            const startDayIndex = getStartDayIndex(currentYear, currentMonth);
+
+            let dateHtml = `<th>Name</th>`;
+            let dayHtml = `<th></th>`;
+            const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            
+            for (let i = 1; i <= daysInMonth; i++) {
+                dateHtml += `<th>${i}</th>`;
+                const dayIndex = (startDayIndex + i - 1) % 7;
+                dayHtml += `<th>${dayNames[dayIndex]}</th>`;
+            }
+            theadDates.innerHTML = dateHtml;
+            theadDays.innerHTML = dayHtml;
+
+            const groups = [...new Set(users.map(u => u.group))];
+            let bodyHtml = '';
+            
+            groups.forEach(group => {
+                const usersInGroup = users.filter(u => u.group === group);
+                if (usersInGroup.length === 0) return;
+                bodyHtml += `<tr class="group-header"><td colspan="${daysInMonth + 1}">${group}</td></tr>`;
+                usersInGroup.forEach(user => {
+                    bodyHtml += `<tr>`;
+                    bodyHtml += `<td>${user.name}</td>`;
+                    
+                    for(let dIndex = 0; dIndex < daysInMonth; dIndex++) {
+                        const shift = user.shifts[dIndex] || 'NA';
+                        const shiftClass = SHIFT_TYPES[shift] ? SHIFT_TYPES[shift].class : '';
+                        const clickAttr = isAdmin ? `onclick="openShiftModal(${user.id}, ${dIndex})"` : '';
+                        const cursorClass = isAdmin ? 'clickable' : '';
+                        
+                        bodyHtml += `<td class="${shiftClass} ${cursorClass}" ${clickAttr}>${shift}</td>`;
+                    }
+                    
+                    bodyHtml += `</tr>`;
+                });
+            });
+            tbody.innerHTML = bodyHtml;
+
+            calculateAndRenderFooter(tfoot, daysInMonth);
+        }
+
+        function calculateAndRenderFooter(tfootElement, daysInMonth) {
+            const dailyCounts = Array(daysInMonth).fill(null).map(() => ({
+                S1:0, S2:0, S3:0, G:0, W:0, PL:0, ON:0, COA:0
+            }));
+
+            users.forEach(person => {
+                for(let d=0; d<daysInMonth; d++) {
+                    const shift = person.shifts[d] || 'NA';
+                    if (dailyCounts[d].hasOwnProperty(shift)) {
+                        dailyCounts[d][shift]++;
+                    }
+                }
+            });
+
+            let footerHtml = '';
+
+            footerHtml += `<tr><th>Working vs Off</th>`;
+            dailyCounts.forEach(counts => {
+                const working = counts.S1 + counts.S2 + counts.S3 + counts.G + counts.ON;
+                const off = counts.W + counts.PL + counts.COA;
+                footerHtml += `<th title="Working: ${working}, Off: ${off}" style="font-size:0.75rem">W:${off}</th>`;
+            });
+            footerHtml += `</tr>`;
+
+            const shiftKeys = ['S1', 'S2', 'S3', 'G', 'ON', 'W', 'PL', 'COA'];
+            shiftKeys.forEach(key => {
+                const colorVar = `var(--c-${key.toLowerCase()}-text)`;
+                footerHtml += `<tr>`;
+                footerHtml += `<th style="color:${colorVar}">${key} Count</th>`;
+                dailyCounts.forEach(counts => {
+                    footerHtml += `<th style="color:${colorVar}">${counts[key]}</th>`;
+                });
+                footerHtml += `</tr>`;
+            });
+
+            footerHtml += `<tr>`;
+            footerHtml += `<th>Total Staff</th>`;
+            dailyCounts.forEach(counts => {
+                const total = Object.values(counts).reduce((a, b) => a + b, 0);
+                footerHtml += `<th>${total}</th>`;
+            });
+            footerHtml += `</tr>`;
+
+            tfootElement.innerHTML = footerHtml;
+        }
+
+        // --- Modals & Auth ---
+
+        function openShiftModal(userId, dayIndex) {
+            if (!isAdmin) return;
+            currentEdit = { userId, dayIndex };
+            const user = users.find(u => u.id === userId);
+            const currentShift = user.shifts[dayIndex];
+            
+            document.getElementById('modalContext').innerText = `Editing: ${user.name} - Day ${dayIndex + 1} (${getMonthName(currentMonth)} ${currentYear}) - Current: ${currentShift}`;
+            
+            const grid = document.getElementById('shiftGrid');
+            grid.innerHTML = '';
+            
+            for (const [key, val] of Object.entries(SHIFT_TYPES)) {
+                const btn = document.createElement('div');
+                btn.className = 'shift-btn';
+                if(val.class) {
+                     const map = {
+                         'shift-s1': 'var(--c-s1)', 'shift-s2': 'var(--c-s2)', 'shift-s3': 'var(--c-s3)',
+                         'shift-g': 'var(--c-g)', 'shift-w': 'var(--c-w)', 'shift-pl': 'var(--c-pl)',
+                         'shift-on': 'var(--c-on)', 'shift-coa': 'var(--c-coa)', 'shift-na': 'var(--c-na)'
+                     };
+                     if(map[val.class]) btn.style.backgroundColor = map[val.class];
+                }
+                btn.innerHTML = `<strong>${key}</strong><br><span style="font-size:0.75rem; opacity:0.8">${val.label}</span>`;
+                btn.onclick = () => setShift(key);
+                grid.appendChild(btn);
+            }
+            document.getElementById('shiftModal').style.display = 'flex';
+        }
+
+        function setShift(shiftCode) {
+            const { userId, dayIndex } = currentEdit;
+            const user = users.find(u => u.id === userId);
+            if (user) {
+                user.shifts[dayIndex] = shiftCode;
+                markDirty(); // Mark as changed
+            }
+            closeModal('shiftModal');
+            renderTable();
+        }
+
+        function openLoginModal() {
+            document.getElementById('loginModal').style.display = 'flex';
+            document.getElementById('adminPassword').value = '';
+            document.getElementById('adminPassword').focus();
+        }
+
+        function attemptLogin() {
+            const pass = document.getElementById('adminPassword').value;
+            if (pass === 'admin') {
+                isAdmin = true;
+                document.getElementById('adminBadge').classList.add('active');
+                document.getElementById('btnLogin').style.display = 'none';
+                document.getElementById('btnLogout').style.display = 'inline-block';
+                document.getElementById('dateControls').classList.add('active');
+                document.getElementById('navUsers').classList.remove('hidden');
+                closeModal('loginModal');
+                renderTable();
+                updateSaveUI(); // Show/Hide save button
+            } else {
+                alert("Invalid Password");
+            }
+        }
+
+        function logoutAdmin() {
+            isAdmin = false;
+            document.getElementById('adminBadge').classList.remove('active');
+            document.getElementById('btnLogin').style.display = 'inline-block';
+            document.getElementById('btnLogout').style.display = 'none';
+            document.getElementById('dateControls').classList.remove('active');
+            document.getElementById('navUsers').classList.add('hidden');
+            switchView('roster');
+            renderTable();
+            updateSaveUI(); // Hide save button
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function showToast(message) {
+            const x = document.getElementById("toast");
+            x.innerText = message;
+            x.className = "show";
+            setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
+        }
+
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal-overlay')) {
+                event.target.style.display = "none";
+            }
+        }
+    </script>
+</body>
+</html>
